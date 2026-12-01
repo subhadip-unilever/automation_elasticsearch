@@ -1,5 +1,5 @@
 # Local Elasticsearch set up like HAP's production server: 7.16.2, security off (no login), plain HTTP, one node.
-# It uses its own container, volume and port (9201), so it runs alongside the QA copy (elastic_search, port 9200).
+# It uses its own container, volume and port (9200), so it runs alongside the QA copy (elastic_search, port 9200).
 # See README.md.
 name: hap-elasticsearch-prod
 
@@ -17,11 +17,15 @@ services:
       ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms1g -Xmx1g}
     ports:
       # this machine only, not the network
-      - "127.0.0.1:${ES_PORT:-9201}:9200"
+      - "127.0.0.1:${ES_PORT:-9200}:9200"
     volumes:
       - esdata:/usr/share/elasticsearch/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      test:
+        [
+          "CMD-SHELL",
+          'curl -s http://localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"''',
+        ]
       interval: 10s
       timeout: 5s
       retries: 30
