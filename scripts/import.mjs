@@ -1,5 +1,5 @@
 // Loads documents into the local Elasticsearch, by default every file in data/ (or the files named: npm run import -- a.json b.ndjson).
-// A file is either a search reply exported from QA (scripts/export-from-qa.sh: { "hits": { "hits": [...] } }) or bulk NDJSON.
+// A file is either a search reply exported by scripts/export.sh ({ "hits": { "hits": [...] } }) or bulk NDJSON.
 // Each document keeps its index and id, so importing the same file again replaces the documents instead of adding copies.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,7 +14,7 @@ const files = named.length
       .sort()
       .map((f) => path.join(ROOT, "data", f));
 if (!files.length) {
-  console.error("Nothing to import: put the files exported from QA in data/ (see README.md).");
+  console.error("Nothing to import: put the exported files in data/ (see README.md).");
   process.exit(1);
 }
 

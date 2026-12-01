@@ -1,5 +1,5 @@
-// The local Elasticsearch: its address (and a login, if one is set in .env), and a request helper. No dependencies: Node 18+
-// has fetch. Production runs without a login, so by default neither does this copy.
+// The local Elasticsearch: its address, its login (user elastic, ELASTIC_PASSWORD from .env), and a request helper.
+// No dependencies: Node 18+ has fetch.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -19,7 +19,9 @@ function readEnv() {
   );
 }
 const env = { ...readEnv(), ...process.env };
-export const URL_BASE = `http://localhost:${env.ES_PORT || 9200}`;
+// a server listening on its own IP (ES_BIND) isn't reachable on localhost
+const HOST = !env.ES_BIND || env.ES_BIND === "0.0.0.0" ? "localhost" : env.ES_BIND;
+export const URL_BASE = `http://${HOST}:${env.ES_PORT || 9200}`;
 const AUTH = env.ELASTIC_PASSWORD
   ? { Authorization: `Basic ${Buffer.from(`elastic:${env.ELASTIC_PASSWORD}`).toString("base64")}` }
   : {};
@@ -48,7 +50,7 @@ export async function waitUntilUp(seconds = 120) {
       const { status } = await es("GET", "/");
       if (status === 200) return;
       if (status === 401) {
-        console.error(`Elasticsearch at ${URL_BASE} asks for a login. Is ES_PORT pointing at another copy (the QA one needs a password)?`);
+        console.error(`Elasticsearch at ${URL_BASE} refused the login. Check ELASTIC_PASSWORD in .env (and that ES_PORT points at this copy).`);
         process.exit(1);
       }
     } catch {

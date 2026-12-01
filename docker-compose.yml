@@ -1,30 +1,35 @@
-# Local Elasticsearch set up like HAP's production server: 7.16.2, security off (no login), plain HTTP, one node.
+# Local Elasticsearch with HAP's production indexes and settings: plain HTTP, one node.
+# It runs 9.5.7 with a login (user elastic, password from .env); production still runs 7.16.2 without one (see README.md).
 # It uses its own container and volume. It listens on port 9200, as the QA copy (elastic_search) does, so run one at a time.
 # See README.md.
 name: hap-elasticsearch-prod
 
 services:
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.16.2
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.7
     container_name: hap-es-prod
     environment:
       discovery.type: single-node
-      # as production
-      xpack.security.enabled: "false"
-      # production runs machine learning; HAP doesn't use it, and 7.x can't run it on Apple Silicon
+      # a login, unlike production: the user is elastic, the password ELASTIC_PASSWORD from .env
+      xpack.security.enabled: "true"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD in .env (copy .env.example)}
+      # plain HTTP, as production; it only listens on this machine
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      # production runs machine learning; HAP doesn't use it
       xpack.ml.enabled: "false"
       # production uses 2 GB (-Xms2g -Xmx2g); 1 GB is plenty for HAP's few thousand documents
       ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms1g -Xmx1g}
     ports:
-      # this machine only, not the network
-      - "127.0.0.1:${ES_PORT:-9200}:9200"
+      # the address it listens on: this machine only by default; a server sets its own IP (ES_BIND in .env)
+      - "${ES_BIND:-127.0.0.1}:${ES_PORT:-9200}:9200"
     volumes:
       - esdata:/usr/share/elasticsearch/data
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          'curl -s http://localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"''',
+          'curl -s -u "elastic:$$ELASTIC_PASSWORD" http://localhost:9200/_cluster/health | grep -qE ''"status":"(green|yellow)"''',
         ]
       interval: 10s
       timeout: 5s
@@ -32,6 +37,7 @@ services:
     restart: unless-stopped
 
 volumes:
-  # the indexes and documents; kept until `docker compose down -v`
+  # the indexes and documents; kept until `docker compose down -v`. 9.x can't open the 7.16.2 copy's volume
+  # (hap-es-prod-data), so it has its own.
   esdata:
-    name: hap-es-prod-data
+    name: hap-es-prod-9-data

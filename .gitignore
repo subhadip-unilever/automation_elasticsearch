@@ -4,8 +4,10 @@
 data/*
 !data/.gitkeep
 prod-export/
+export/
 es-prod-config/
 *.zip
 
 .DS_Store
 node_modules/
+deploy-logs/
