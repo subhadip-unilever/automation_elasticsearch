@@ -19,7 +19,7 @@ function readEnv() {
   );
 }
 const env = { ...readEnv(), ...process.env };
-export const URL_BASE = `http://localhost:${env.ES_PORT || 9201}`;
+export const URL_BASE = `http://localhost:${env.ES_PORT || 9200}`;
 const AUTH = env.ELASTIC_PASSWORD
   ? { Authorization: `Basic ${Buffer.from(`elastic:${env.ELASTIC_PASSWORD}`).toString("base64")}` }
   : {};

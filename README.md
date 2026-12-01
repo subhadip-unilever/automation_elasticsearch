@@ -11,7 +11,7 @@ It matches production in these ways:
 
 It differs from production on purpose:
 
-- Port 9201 instead of 9200, so it runs alongside the QA copy (the `elastic_search` repository, port 9200).
+- It uses port 9200, as production does. The QA copy (the `elastic_search` repository) uses 9200 too, so run one at a time: `npm stop` in one before `npm start` in the other.
 - No replica copies, because one node can't hold them. The indexes are green; production asks for one replica on one node, so its indexes are yellow.
 - Machine learning is off. HAP doesn't use it, and Elasticsearch 7.x can't run it on Apple Silicon.
 - 1 GB of memory instead of production's 2 GB. Set `ES_JAVA_OPTS=-Xms2g -Xmx2g` in `.env` to match.
@@ -39,10 +39,12 @@ No `.env` is needed. Copy `.env.example` to `.env` only to change the port or th
 In `automation_backend/.env` (not committed):
 
 ```
-ELASTIC_URL=http://localhost:9201
+ELASTIC_URL=http://localhost:9200
 ```
 
-Restart the backend. To switch back to the QA copy, use its URL (with its login) instead. Only one can be in `ELASTIC_URL` at a time.
+Restart the backend. To switch to the QA copy, stop this one, start that one, and use its URL (with its login) instead.
+
+In the frontend (`Bot_Store`), leave `ELASTIC_API_BASE_URL` out of `.env.local`. When it is set, the bot list and searches go to that backend instead of your local one.
 
 ## Commands
 
@@ -96,6 +98,6 @@ Update `indexes/<index>.json` from it. Keep `settings.index` down to `number_of_
 ## Troubleshooting
 
 - `npm start` keeps waiting or reports "unhealthy": give Docker more memory, then check `npm run logs`.
-- Port 9201 is in use: set `ES_PORT=9202` in `.env`, and use that port in `ELASTIC_URL`.
+- Port 9200 is in use: the QA copy is probably running (`npm stop` in `elastic_search`), or set `ES_PORT=9201` in `.env` and use that port in `ELASTIC_URL`.
 - A script says Elasticsearch "asks for a login": `ES_PORT` points at the QA copy, which needs a password.
 - On Linux, if the log says `vm.max_map_count [65530] is too low`, run `sudo sysctl -w vm.max_map_count=262144`.
