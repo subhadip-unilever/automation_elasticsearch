@@ -1,0 +1,18 @@
+{
+  "name": "hap-elasticsearch-prod-local",
+  "private": true,
+  "description": "Local Elasticsearch set up like HAP's production server, with production's indexes",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "docker compose up -d --wait && node scripts/setup.mjs",
+    "stop": "docker compose stop",
+    "setup": "node scripts/setup.mjs",
+    "reset": "node scripts/setup.mjs --reset",
+    "import": "node scripts/import.mjs",
+    "status": "node scripts/status.mjs",
+    "logs": "docker compose logs -f elasticsearch"
+  }
+}

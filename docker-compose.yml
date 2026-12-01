@@ -1,0 +1,33 @@
+# Local Elasticsearch set up like HAP's production server: 7.16.2, security off (no login), plain HTTP, one node.
+# It uses its own container, volume and port (9201), so it runs alongside the QA copy (elastic_search, port 9200).
+# See README.md.
+name: hap-elasticsearch-prod
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.16.2
+    container_name: hap-es-prod
+    environment:
+      discovery.type: single-node
+      # as production
+      xpack.security.enabled: "false"
+      # production runs machine learning; HAP doesn't use it, and 7.x can't run it on Apple Silicon
+      xpack.ml.enabled: "false"
+      # production uses 2 GB (-Xms2g -Xmx2g); 1 GB is plenty for HAP's few thousand documents
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms1g -Xmx1g}
+    ports:
+      # this machine only, not the network
+      - "127.0.0.1:${ES_PORT:-9201}:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  # the indexes and documents; kept until `docker compose down -v`
+  esdata:
+    name: hap-es-prod-data

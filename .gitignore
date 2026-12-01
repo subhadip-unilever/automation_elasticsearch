@@ -1,0 +1,11 @@
+.env
+
+# production data and raw production dumps (they contain people's names and e-mail addresses)
+data/*
+!data/.gitkeep
+prod-export/
+es-prod-config/
+*.zip
+
+.DS_Store
+node_modules/
