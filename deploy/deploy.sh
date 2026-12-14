@@ -226,7 +226,7 @@ load_data() {
     rmdir export
     scripts/node.sh scripts/import.mjs
   elif [ "$IMPORT" = 1 ] || [ "${bots:-0}" = 0 ]; then
-    if ls data/*.json data/*.ndjson >/dev/null 2>&1; then
+    if compgen -G "data/*.json" >/dev/null || compgen -G "data/*.ndjson" >/dev/null; then # (ls with both patterns fails when only one kind exists)
       scripts/node.sh scripts/import.mjs
     else
       say "no data yet: run again with --data-from (production's address), or put exported files in data/ and use --import"
