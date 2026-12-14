@@ -98,28 +98,48 @@ Each index is one shard, a Lucene index on disk. For every document Elasticsearc
 
 The same repository runs on the servers, so every machine has the same Elasticsearch version, settings and indexes. Production's data and index definitions are the source: a server's data is a copy of production. Only each machine's `.env` differs.
 
-`scripts/deploy.sh` does the whole deployment, as root, with one command. It:
+There is no CI/CD. As with Bot_Store and the backend, a developer runs one command on the VM, as root, from the git clone, and it does everything below. Any step that fails stops the deploy and says why.
 
-1. Updates the code with `git pull`. It stops if the server's copy has local changes, so a server only runs what is in GitHub.
-2. Checks the server: CPU, memory, disk and `vm.max_map_count`, which it sets if needed. The full report from `scripts/check-server.sh` goes to `deploy-logs/`.
-3. Installs Docker and Compose from download.docker.com if they're missing. It stops first if Docker's own networks could clash with the server's network.
-4. Removes an Elasticsearch installed from the RPM, but only with `--remove-old`. It saves the settings, data and package repository file to `/root/elasticsearch-rpm-backup-<date>.tar.gz`, uninstalls the package and empties the data folder.
-5. Creates `.env` on the first run: a new password for `elastic`, `ES_BIND=0.0.0.0` (so it answers on localhost and on the server's IP) and 2 GB of memory.
-6. Pulls the image. There's nothing to build: every machine runs Elastic's own image.
-7. Starts Elasticsearch and creates any missing index.
-8. Loads data. With `--data-from <production's address>`, it exports production and replaces every HAP index with that copy. Without it, it imports `data/` only when `botindex` is empty, and otherwise keeps the data.
-9. Checks that it answers on `localhost:9200` and on the server's IP with the login, and refuses requests without it.
+```bash
+cd /opt/automation_elasticsearch
+./deploy/deploy.sh qa                 # or: ./deploy/deploy.sh prod   (asks you to type "prod" first)
+./deploy/deploy.sh qa --status        # what is running now
+./deploy/deploy.sh qa --dry-run       # check the server and say what a deploy would do; change nothing
+```
 
-It asks before removing or replacing anything (`--yes` skips the questions). Everything it prints is also saved in `deploy-logs/`.
+Options:
+- `--remove-old`: replace an Elasticsearch installed from the RPM.
+- `--data-from <address>`: make the data a copy of that Elasticsearch.
+- `--import`: load `data/` again.
+- `--yes`: no questions.
+
+### What it does, in order
+
+| # | Step | If it fails |
+|---|---|---|
+| 1 | Fetches `main` and fast-forwards the clone. It refuses if the clone has local changes; after an update, the new deploy script runs. | nothing changed |
+| 2 | Checks the server: CPU, memory, disk and `vm.max_map_count`, which it sets if needed. The full report from `scripts/check-server.sh` goes to `deploy-logs/`. | nothing changed |
+| 3 | With `--data-from`, exports every HAP index from that Elasticsearch into `export/`, before anything else changes. A server's own old Elasticsearch can therefore be the source. | nothing changed |
+| 4 | Installs Docker and Compose from download.docker.com if they're missing. It stops first if Docker's own networks could clash with the server's. | nothing changed |
+| 5 | With `--remove-old`, stops the RPM Elasticsearch, saves its settings, data and package repository to `/root/elasticsearch-rpm-backup-<date>.tar.gz`, uninstalls it and empties its data folder. Without the option, it stops if one is installed. | the backup is in `/root` |
+| 6 | On the first run, creates `.env`: a new password for `elastic`, `ES_BIND=0.0.0.0` (localhost and the server's IP) and 2 GB of memory. | |
+| 7 | Pulls the image. There is nothing to build: every machine runs Elastic's own image. | |
+| 8 | Starts Elasticsearch and creates any missing index. | |
+| 9 | With `--data-from`, replaces every HAP index with the export. Otherwise it loads `data/` only when `botindex` is empty, and keeps the data. | |
+| 10 | Checks that it answers on `localhost:9200` and on the server's IP with the login, and refuses requests without it. | |
+
+It asks before removing or replacing anything, and production asks you to type `prod`. Only one deploy runs at a time. Everything it prints is saved in `deploy-logs/deploy-<env>-<time>.log`.
 
 ### First deployment (QA, `bnlweafqlil0010`)
 
 1. Give the server read access to this repository with a deploy key. On the server, run `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N ""`, then add `~/.ssh/id_ed25519.pub` under the GitHub repository's Settings → Deploy keys, read only.
-2. Clone it and deploy. Production (10.234.240.62) has no login:
+2. Clone it, look at what would happen, then deploy. Production (10.234.240.62) has no login:
 
    ```bash
    git clone git@github.com:subhadip-unilever/automation_elasticsearch.git /opt/automation_elasticsearch
-   /opt/automation_elasticsearch/scripts/deploy.sh --remove-old --data-from http://10.234.240.62:9200
+   cd /opt/automation_elasticsearch
+   ./deploy/deploy.sh qa --dry-run --remove-old --data-from http://10.234.240.62:9200
+   ./deploy/deploy.sh qa --remove-old --data-from http://10.234.240.62:9200
    ```
 
 3. On the backend VM, set `ELASTIC_URL=http://10.234.248.53:9200`, `ELASTIC_USERNAME=elastic` and the `ELASTIC_PASSWORD` from the server's `/opt/automation_elasticsearch/.env`, then restart the backend.
@@ -127,11 +147,19 @@ It asks before removing or replacing anything (`--yes` skips the questions). Eve
 ### Later deployments
 
 ```bash
-/opt/automation_elasticsearch/scripts/deploy.sh                                      # new code; data kept
-/opt/automation_elasticsearch/scripts/deploy.sh --data-from http://10.234.240.62:9200  # also a fresh copy of production
+./deploy/deploy.sh qa                                            # new code; data kept
+./deploy/deploy.sh qa --data-from http://10.234.240.62:9200      # also a fresh copy of production
 ```
 
-If the server can't reach production, export there with `scripts/export.sh`, copy the files into `data/` on the server, and run `deploy.sh --import`.
+If the server can't reach production, export there with `scripts/export.sh`, copy the files into `data/` on the server, and run `./deploy/deploy.sh qa --import`.
+
+### Going back to the old QA Elasticsearch
+
+```bash
+cd /opt/automation_elasticsearch && docker compose down
+tar xzf /root/elasticsearch-rpm-backup-*.tar.gz -C /     # settings, data, package repository
+dnf -y install elasticsearch-8.19.26 && systemctl enable --now elasticsearch
+```
 
 ## Upgrading from the 7.16.2 copy
 
