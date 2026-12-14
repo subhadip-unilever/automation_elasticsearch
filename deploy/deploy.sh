@@ -115,7 +115,7 @@ export_data() {
 docker_ready() {
   step "4/10 Docker"
   if ! command -v docker >/dev/null; then
-    local client=${SSH_CLIENT%% *}
+    local client=${SSH_CLIENT:-}; client=${client%% *}
     if [ ! -f /etc/docker/daemon.json ] && { [[ "${client:-}" =~ $DOCKER_RANGES ]] || ip -4 route | grep -qE "$DOCKER_RANGES"; }; then
       die "Docker's own networks (172.17-172.31, 192.168) could clash with this network (you connect from ${client:-?}).
 Set default-address-pools in /etc/docker/daemon.json to a free range first, then run this again."
